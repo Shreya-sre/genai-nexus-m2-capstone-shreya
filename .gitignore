@@ -7,6 +7,7 @@
 
 # Dataset - do not upload
 data/
+vector_db/
 
 # Python cache
 __pycache__/
