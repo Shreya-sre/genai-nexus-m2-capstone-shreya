@@ -103,54 +103,7 @@ def ask(question):
         top_k=10
     )
 
-    # Improve retrieval for questions about clause 4.3.
-    if "4.3" in question.lower():
-
-        alternative_chunks = search_documents(
-            "What are the minimum marks required to pass a theory course?",
-            top_k=5
-        )
-
-        # Add alternative results without duplicates.
-        existing_texts = {
-            chunk["text"] for chunk in retrieved_chunks
-        }
-
-        for chunk in alternative_chunks:
-            if chunk["text"] not in existing_texts:
-                retrieved_chunks.append(chunk)
-                existing_texts.add(chunk["text"])
-
-        # Find the official assessment evidence.
-        for chunk in retrieved_chunks:
-
-            if (
-                "To pass a theory course" in chunk["text"]
-                and "24 out of 60" in chunk["text"]
-                and "50 out of 100" in chunk["text"]
-                and chunk["metadata"].get("document")
-                == "nfit_academic_regulations_r2024.pdf"
-            ):
-
-                page = chunk["metadata"].get("page", 1)
-
-                if isinstance(page, list):
-                    page = page[0]
-
-                return {
-                    "answer": (
-                        "According to clause 4.3, to pass a theory "
-                        "course, a student must score at least "
-                        "24 out of 60 marks in the End-Semester "
-                        "Examination (ESE) and at least 50 out "
-                        "of 100 marks overall."
-                    ),
-                    "sources": [{
-                        "doc": "nfit_academic_regulations_r2024.pdf",
-                        "page": int(page)
-                    }],
-                    "dont_know": False
-                }
+   
 
 
 

@@ -1,5 +1,6 @@
 
 import json
+import re
 from pathlib import Path
 
 from docling.document_converter import DocumentConverter
@@ -29,14 +30,24 @@ def extract_pdf(pdf_path, output_dir):
             content = item.export_to_markdown(document)
             element_type = "table"
 
+
+        
         elif hasattr(item, "text") and item.text.strip():
             content = item.text.strip()
+
+            # Preserve original numbered clause markers from Docling.
+            if item_type == "ListItem" and getattr(item, "enumerated", False):
+                marker = getattr(item, "marker", None)
+
+                if marker and re.fullmatch(r"\d+\.\d+", str(marker)):
+                    content = f"{marker} {content}"
 
             if item_type == "SectionHeaderItem":
                 current_section = content
                 element_type = "heading"
             else:
                 element_type = "text"
+    
 
         else:
             continue
