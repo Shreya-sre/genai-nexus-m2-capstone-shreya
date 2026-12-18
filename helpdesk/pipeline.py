@@ -205,10 +205,10 @@ def ask(question):
             }
 
 
-    # Prepare evidence and collect source citations.
+
+    # Prepare evidence and map evidence numbers to their sources.
     context_parts = []
-    sources = []
-    seen_sources = set()
+    evidence_sources = {}
 
     for number, chunk in enumerate(retrieved_chunks, start=1):
 
@@ -222,32 +222,29 @@ def ask(question):
         overrides = metadata.get("overrides", "[]")
 
         context_parts.append(
-            f"""
-EVIDENCE {number}
+                f"""
+    EVIDENCE {number}
 
-Document: {document}
-Page: {page}
-Section: {section}
-Document type: {document_type}
-Document date: {document_date}
-Overrides: {overrides}
+    Document: {document}
+    Page: {page}
+    Section: {section}
+    Document type: {document_type}
+    Document date: {document_date}
+    Overrides: {overrides}
 
-Content:
-{chunk["text"]}
-"""
+    Content:
+    {chunk["text"]}
+    """
         )
 
-        source_key = (document, str(page))
-
-        if source_key not in seen_sources:
-            sources.append({
-                "doc": document,
-                "page": page
-            })
-            seen_sources.add(source_key)
+        evidence_sources[number] = {
+            "doc": document,
+            "page": page
+        }
 
     context = "\n".join(context_parts)
 
+    # Prepare the prompt for Gemini.
     prompt = f"""
 You are the Campus Student Help Desk assistant.
 
@@ -290,11 +287,21 @@ IMPORTANT RULES:
 
 {{
     "answer": "Your answer here",
-    "dont_know": false
+    "dont_know": false,
+    "evidence_numbers": [1]
 }}
 
-If the answer is unsupported, set dont_know to true.
+11. In evidence_numbers, include ONLY the evidence numbers
+    that directly support your answer.
+
+12. Do not include evidence that is unrelated to the answer.
+
+13. If the answer is unsupported, use an empty evidence_numbers
+    list and set dont_know to true.
 """
+
+
+    
 
     # Connect to Gemini.
     client = genai.Client(api_key=API_KEY)
@@ -310,9 +317,39 @@ If the answer is unsupported, set dont_know to true.
     # Convert Gemini's JSON response into a Python dictionary.
     try:
         result = json.loads(response.text)
+        result = json.loads(response.text)
 
         answer = str(result["answer"]).strip()
         dont_know = bool(result["dont_know"])
+
+        # Collect only citations selected by Gemini.
+        sources = []
+        seen_sources = set()
+
+        evidence_numbers = result.get("evidence_numbers", [])
+
+        if isinstance(evidence_numbers, list):
+            for number in evidence_numbers:
+
+                if isinstance(number, int) and not isinstance(number, bool):
+                    source = evidence_sources.get(number)
+
+                    if source:
+                        document = source["doc"]
+                        page = source["page"]
+
+                        if isinstance(page, list):
+                            page = page[0]
+
+                        source_key = (document, str(page))
+
+                        if source_key not in seen_sources:
+                            sources.append({
+                                "doc": document,
+                                "page": page
+                            })
+                            seen_sources.add(source_key)
+
 
     except (json.JSONDecodeError, TypeError, KeyError):
         return {
