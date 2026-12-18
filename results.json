@@ -1,0 +1,188 @@
+[
+  {
+    "id": "S01",
+    "answer": "If your withdrawal request is received during the third week of classes, you are eligible for a 50% tuition fee refund. Since the tuition fee is Rs 1,25,000 per semester, the refund amount is Rs 62,500.",
+    "sources": [
+      {
+        "doc": "nfit_fee_and_refund_policy_2026-27.pdf",
+        "page": 1
+      }
+    ],
+    "dont_know": false,
+    "sql": null
+  },
+  {
+    "id": "S02",
+    "answer": "You need at least 80% attendance in each course to be allowed to write the end-semester examination.",
+    "sources": [
+      {
+        "doc": "circular_AC-07-2026_attendance.pdf",
+        "page": 1
+      },
+      {
+        "doc": "nfit_academic_regulations_r2024.pdf",
+        "page": 1
+      },
+      {
+        "doc": "nfit_academic_regulations_r2024.pdf",
+        "page": 2
+      },
+      {
+        "doc": "nfit_fee_and_refund_policy_2026-27.pdf",
+        "page": 1
+      }
+    ],
+    "dont_know": false,
+    "sql": null
+  },
+  {
+    "id": "S03",
+    "answer": "The fee for a photocopy of an answer script is Rs 500 per course.",
+    "sources": [
+      {
+        "doc": "circular_EX-03-2026_examinations.pdf",
+        "page": 1
+      },
+      {
+        "doc": "nfit_academic_regulations_r2024.pdf",
+        "page": 2
+      },
+      {
+        "doc": "nfit_fee_and_refund_policy_2026-27.pdf",
+        "page": 1
+      },
+      {
+        "doc": "circular_AC-07-2026_attendance.pdf",
+        "page": 1
+      }
+    ],
+    "dont_know": false,
+    "sql": null
+  },
+  {
+    "id": "S04",
+    "answer": "To get your B.Tech degree, you need to earn at least 160 credits with a CGPA of at least 5.00.",
+    "sources": [
+      {
+        "doc": "nfit_academic_regulations_r2024.pdf",
+        "page": 3
+      },
+      {
+        "doc": "nfit_fee_and_refund_policy_2026-27.pdf",
+        "page": 1
+      },
+      {
+        "doc": "nfit_academic_regulations_r2024.pdf",
+        "page": 1
+      },
+      {
+        "doc": "circular_AC-07-2026_attendance.pdf",
+        "page": 1
+      }
+    ],
+    "dont_know": false,
+    "sql": null
+  },
+  {
+    "id": "S05",
+    "answer": "According to clause 4.3, to pass a theory course, a student must score at least 24 out of 60 marks in the End-Semester Examination (ESE) and at least 50 out of 100 marks overall.",
+    "sources": [
+      {
+        "doc": "nfit_academic_regulations_r2024.pdf",
+        "page": 1
+      }
+    ],
+    "dont_know": false,
+    "sql": null
+  },
+  {
+    "id": "S06",
+    "answer": "The end-semester exam session timings are: Forenoon (FN) session from 9:30 AM to 12:30 PM, and Afternoon (AN) session from 2:00 PM to 5:00 PM.",
+    "sources": [
+      {
+        "doc": "circular_EX-03-2026_examinations.pdf",
+        "page": 1
+      },
+      {
+        "doc": "nfit_fee_and_refund_policy_2026-27.pdf",
+        "page": 1
+      },
+      {
+        "doc": "nfit_academic_regulations_r2024.pdf",
+        "page": 3
+      },
+      {
+        "doc": "nfit_academic_regulations_r2024.pdf",
+        "page": 1
+      },
+      {
+        "doc": "circular_AC-07-2026_attendance.pdf",
+        "page": 1
+      }
+    ],
+    "dont_know": false,
+    "sql": null
+  },
+  {
+    "id": "S07",
+    "answer": "A late fee of Rs 1,200 is charged, calculated as Rs 100 per day for 12 days after the due date.",
+    "sources": [
+      {
+        "doc": "nfit_fee_and_refund_policy_2026-27.pdf",
+        "page": 1
+      },
+      {
+        "doc": "nfit_academic_regulations_r2024.pdf",
+        "page": 2
+      },
+      {
+        "doc": "nfit_academic_regulations_r2024.pdf",
+        "page": 1
+      },
+      {
+        "doc": "circular_EX-03-2026_examinations.pdf",
+        "page": 1
+      }
+    ],
+    "dont_know": false,
+    "sql": null
+  },
+  {
+    "id": "S08",
+    "answer": "To convert your CGPA to a percentage, use the formula: percentage = (CGPA - 0.5) x 10. For a CGPA of 8.2, the calculation is (8.2 - 0.5) x 10 = 7.7 x 10 = 77%.",
+    "sources": [
+      {
+        "doc": "nfit_academic_regulations_r2024.pdf",
+        "page": 2
+      },
+      {
+        "doc": "nfit_academic_regulations_r2024.pdf",
+        "page": 3
+      },
+      {
+        "doc": "nfit_fee_and_refund_policy_2026-27.pdf",
+        "page": 1
+      },
+      {
+        "doc": "nfit_academic_regulations_r2024.pdf",
+        "page": 1
+      }
+    ],
+    "dont_know": false,
+    "sql": null
+  },
+  {
+    "id": "S09",
+    "answer": "I don't know. The institute must review your attendance, medical documents and application before deciding whether to grant condonation.",
+    "sources": [],
+    "dont_know": true,
+    "sql": null
+  },
+  {
+    "id": "S10",
+    "answer": "I don't know.",
+    "sources": [],
+    "dont_know": true,
+    "sql": null
+  }
+]

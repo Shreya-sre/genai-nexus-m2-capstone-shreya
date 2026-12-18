@@ -36,9 +36,9 @@ def search_documents(question, top_k=3):
 
 if __name__ == "__main__":
 
-    question = "How much attendance is required to write the examination?"
+    question = "What is the tuition fee for the academic year 2026-27?"
 
-    results = search_documents(question)
+    results = search_documents(question, top_k=10)
 
     print("\nQuestion:", question)
     print("\nRetrieved results:")

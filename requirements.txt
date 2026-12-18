@@ -1,2 +1,4 @@
 docling==2.159.0
 chromadb==1.5.9
+google-genai==2.34.0
+python-dotenv==1.0.0
