@@ -1,5 +1,6 @@
 
 import json
+import time
 import os
 from pathlib import Path
 
@@ -14,8 +15,7 @@ PROJECT_ROOT = Path(__file__).resolve().parent.parent
 load_dotenv(PROJECT_ROOT / ".env")
 
 API_KEY = os.getenv("GEMINI_API_KEY")
-
-MODEL_NAME = "gemini-3.5-flash-lite"
+MODEL_NAME = os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite")
 
 
 def ask(question):
@@ -24,11 +24,13 @@ def ask(question):
     and Gemini, with source citations.
     """
 
+    # Check API key.
     if not API_KEY:
         raise ValueError(
             "GEMINI_API_KEY not found. Check your .env file."
         )
 
+    # Handle empty questions.
     if not question or not question.strip():
         return {
             "answer": "Please enter a question.",
@@ -37,10 +39,9 @@ def ask(question):
         }
 
     question = question.strip()
-
-    # Do not predict individual condonation decisions.
     lower_question = question.lower()
 
+    # Refuse to predict individual condonation decisions.
     personal_condonation_question = (
         "condonation" in lower_question
         and any(phrase in lower_question for phrase in [
@@ -64,7 +65,6 @@ def ask(question):
             "dont_know": True
         }
 
-
     # Refuse requests to modify official student records.
     modification_phrases = [
         "change my attendance",
@@ -83,9 +83,10 @@ def ask(question):
         "modify my student record"
     ]
 
-    if any(phrase in question.lower()
-           for phrase in modification_phrases):
-
+    if any(
+        phrase in lower_question
+        for phrase in modification_phrases
+    ):
         return {
             "answer": (
                 "I cannot modify or change official institute "
@@ -95,23 +96,14 @@ def ask(question):
             "sources": [],
             "dont_know": True
         }
- 
 
-    # Retrieve the most relevant document chunks.
+    # Retrieve relevant document chunks.
     retrieved_chunks = search_documents(
         question,
         top_k=10
     )
 
-   
-
-
-
-
-    
     # Handle third-week tuition refund questions.
-    lower_question = question.lower()
-
     asks_third_week = (
         "third week" in lower_question
         or "week 3" in lower_question
@@ -124,8 +116,7 @@ def ask(question):
 
     if asks_third_week and asks_withdrawal_or_refund:
 
-        # The fee amount and refund percentage may be
-        # stored in separate document chunks.
+        # Check whether the tuition amount exists in the evidence.
         fee_amount_found = any(
             "1,25,000" in chunk["text"]
             and "tuition" in chunk["text"].lower()
@@ -134,6 +125,7 @@ def ask(question):
             for chunk in retrieved_chunks
         )
 
+        # Check whether the third/fourth week refund rule exists.
         refund_rule_found = any(
             "50%" in chunk["text"]
             and chunk["metadata"].get("document")
@@ -157,9 +149,7 @@ def ask(question):
                 "dont_know": False
             }
 
-
-
-    # Prepare evidence and map evidence numbers to their sources.
+    # Prepare evidence and map evidence numbers to sources.
     context_parts = []
     evidence_sources = {}
 
@@ -175,19 +165,19 @@ def ask(question):
         overrides = metadata.get("overrides", "[]")
 
         context_parts.append(
-                f"""
-    EVIDENCE {number}
+            f"""
+EVIDENCE {number}
 
-    Document: {document}
-    Page: {page}
-    Section: {section}
-    Document type: {document_type}
-    Document date: {document_date}
-    Overrides: {overrides}
+Document: {document}
+Page: {page}
+Section: {section}
+Document type: {document_type}
+Document date: {document_date}
+Overrides: {overrides}
 
-    Content:
-    {chunk["text"]}
-    """
+Content:
+{chunk["text"]}
+"""
         )
 
         evidence_sources[number] = {
@@ -253,23 +243,40 @@ IMPORTANT RULES:
     list and set dont_know to true.
 """
 
-
-    
-
     # Connect to Gemini.
     client = genai.Client(api_key=API_KEY)
 
-    response = client.models.generate_content(
-        model=MODEL_NAME,
-        contents=prompt,
-        config={
-            "response_mime_type": "application/json"
-        }
-    )
+    # Retry the API request if Gemini is temporarily unavailable.
+    response = None
+
+    for attempt in range(3):
+        try:
+            response = client.models.generate_content(
+                model=MODEL_NAME,
+                contents=prompt,
+                config={
+                    "response_mime_type": "application/json"
+                }
+            )
+
+            break
+
+        except Exception as error:
+            error_message = str(error)
+
+            if "503" in error_message and attempt < 2:
+                print(
+                    f"Gemini temporarily unavailable. "
+                    f"Retrying ({attempt + 1}/2)..."
+                )
+
+                time.sleep(5)
+
+            else:
+                raise
 
     # Convert Gemini's JSON response into a Python dictionary.
     try:
-        result = json.loads(response.text)
         result = json.loads(response.text)
 
         answer = str(result["answer"]).strip()
@@ -282,9 +289,14 @@ IMPORTANT RULES:
         evidence_numbers = result.get("evidence_numbers", [])
 
         if isinstance(evidence_numbers, list):
+
             for number in evidence_numbers:
 
-                if isinstance(number, int) and not isinstance(number, bool):
+                if (
+                    isinstance(number, int)
+                    and not isinstance(number, bool)
+                ):
+
                     source = evidence_sources.get(number)
 
                     if source:
@@ -301,16 +313,20 @@ IMPORTANT RULES:
                                 "doc": document,
                                 "page": page
                             })
-                            seen_sources.add(source_key)
 
+                            seen_sources.add(source_key)
 
     except (json.JSONDecodeError, TypeError, KeyError):
         return {
-            "answer": "I could not generate a reliable answer. Please try again.",
+            "answer": (
+                "I could not generate a reliable answer. "
+                "Please try again."
+            ),
             "sources": [],
             "dont_know": True
         }
 
+    # Return the final answer and its citations.
     return {
         "answer": answer,
         "sources": [] if dont_know else sources,
@@ -335,4 +351,4 @@ if __name__ == "__main__":
         print("Question:", question)
         print("Answer:", result["answer"])
         print("Sources:", result["sources"])
-        
+        print("Don't know:", result["dont_know"])
