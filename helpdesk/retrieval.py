@@ -64,12 +64,21 @@ def search_documents(question, top_k=10):
             except (TypeError, json.JSONDecodeError):
                 overrides = []
 
-            if clause_id in overrides:
+            override_clause_ids = []
+
+            for item in overrides:
+                match = re.search(r"\b(\d{1,2}\.\d{1,2})\b", str(item))
+
+                if match:
+                    override_clause_ids.append(match.group(1))
+
+            if clause_id in override_clause_ids:
                 add_chunks(
                     [circulars["ids"][i]],
                     [circulars["documents"][i]],
                     [metadata]
                 )
+               
 
     # Step 4: Also perform normal semantic retrieval.
     semantic_results = collection.query(

@@ -2,6 +2,7 @@
 import json
 import time
 import os
+import re
 from pathlib import Path
 
 from dotenv import load_dotenv
@@ -44,14 +45,17 @@ def ask(question):
     # Refuse to predict individual condonation decisions.
     personal_condonation_question = (
         "condonation" in lower_question
-        and any(phrase in lower_question for phrase in [
-            "will i",
-            "will my",
-            "am i",
-            "can i get",
-            "will i get",
-            "will it be approved"
-        ])
+        and any(
+            phrase in lower_question
+            for phrase in [
+                "will i",
+                "will my",
+                "am i",
+                "can i get",
+                "will i get",
+                "will it be approved"
+            ]
+        )
     )
 
     if personal_condonation_question:
@@ -103,52 +107,6 @@ def ask(question):
         top_k=10
     )
 
-    # Handle third-week tuition refund questions.
-    asks_third_week = (
-        "third week" in lower_question
-        or "week 3" in lower_question
-    )
-
-    asks_withdrawal_or_refund = any(
-        word in lower_question
-        for word in ["refund", "withdraw", "withdrawal"]
-    )
-
-    if asks_third_week and asks_withdrawal_or_refund:
-
-        # Check whether the tuition amount exists in the evidence.
-        fee_amount_found = any(
-            "1,25,000" in chunk["text"]
-            and "tuition" in chunk["text"].lower()
-            and chunk["metadata"].get("document")
-            == "nfit_fee_and_refund_policy_2026-27.pdf"
-            for chunk in retrieved_chunks
-        )
-
-        # Check whether the third/fourth week refund rule exists.
-        refund_rule_found = any(
-            "50%" in chunk["text"]
-            and chunk["metadata"].get("document")
-            == "nfit_fee_and_refund_policy_2026-27.pdf"
-            for chunk in retrieved_chunks
-        )
-
-        if fee_amount_found and refund_rule_found:
-            return {
-                "answer": (
-                    "If your withdrawal request is received "
-                    "during the third week of classes, you are "
-                    "eligible for a 50% tuition fee refund. "
-                    "Since the tuition fee is Rs 1,25,000 per "
-                    "semester, the refund amount is Rs 62,500."
-                ),
-                "sources": [{
-                    "doc": "nfit_fee_and_refund_policy_2026-27.pdf",
-                    "page": 1
-                }],
-                "dont_know": False
-            }
-
     # Prepare evidence and map evidence numbers to sources.
     context_parts = []
     evidence_sources = {}
@@ -182,7 +140,11 @@ Content:
 
         evidence_sources[number] = {
             "doc": document,
-            "page": page
+            "page": page,
+            "clause_id": metadata.get("clause_id"),
+            "document_type": document_type,
+            "overrides": overrides,
+            "text": chunk["text"]
         }
 
     context = "\n".join(context_parts)
@@ -234,13 +196,40 @@ IMPORTANT RULES:
     "evidence_numbers": [1]
 }}
 
-11. In evidence_numbers, include ONLY the evidence numbers
-    that directly support your answer.
+11. Select evidence_numbers carefully. Include only the
+    evidence entries that directly support the answer.
 
-12. Do not include evidence that is unrelated to the answer.
+12. If the question asks about a numbered clause, prioritize
+    the evidence whose Section or Content contains that exact
+    clause number.
 
-13. If the answer is unsupported, use an empty evidence_numbers
+13. Do not cite general regulations, unrelated clauses,
+    or background information when the exact supporting
+    clause is available.
+
+14. Every citation must directly support the answer.
+    Never select evidence just because it comes from
+    the same document.
+
+15. If one evidence entry completely supports the answer,
+    return only that evidence number.
+
+16. If the answer is unsupported, use an empty evidence_numbers
     list and set dont_know to true.
+    17. When a question asks for a monetary refund amount,
+    calculate the amount if the supplied evidence contains
+    both the original fee and the applicable refund percentage.
+
+18. Use simple arithmetic based only on the supplied evidence.
+    For example, if the semester tuition fee is Rs 1,25,000
+    and the refund percentage is 50%, calculate:
+    1,25,000 x 50 / 100 = Rs 62,500.
+
+19. Include both the refund percentage and the calculated
+    monetary amount in the answer.
+
+20. If the original fee or applicable percentage is missing
+    from the supplied evidence, do not guess the amount.
 """
 
     # Connect to Gemini.
@@ -282,39 +271,101 @@ IMPORTANT RULES:
         answer = str(result["answer"]).strip()
         dont_know = bool(result["dont_know"])
 
-        # Collect only citations selected by Gemini.
+        # Collect citations selected by Gemini.
         sources = []
         seen_sources = set()
 
         evidence_numbers = result.get("evidence_numbers", [])
 
-        if isinstance(evidence_numbers, list):
+        # Validate citations for questions about numbered clauses.
+        clause_match = re.search(
+            r"\b(?:clause\s*)?(\d{1,2}\.\d{1,2})\b",
+            question,
+            re.IGNORECASE
+        )
 
-            for number in evidence_numbers:
+        if clause_match:
+            requested_clause = clause_match.group(1)
 
-                if (
-                    isinstance(number, int)
-                    and not isinstance(number, bool)
-                ):
+            exact_clause_evidence = []
+            overriding_evidence = []
 
-                    source = evidence_sources.get(number)
+            for number, source in evidence_sources.items():
 
-                    if source:
-                        document = source["doc"]
-                        page = source["page"]
+                # Find the exact original regulation clause.
+                if source["clause_id"] == requested_clause:
+                    exact_clause_evidence.append(number)
 
-                        if isinstance(page, list):
-                            page = page[0]
+                # Check whether a newer circular replaces it.
+                if source["document_type"] == "circular":
 
-                        source_key = (document, str(page))
+                    try:
+                        overrides = json.loads(source["overrides"])
+                    except (TypeError, json.JSONDecodeError):
+                        overrides = []
 
-                        if source_key not in seen_sources:
-                            sources.append({
-                                "doc": document,
-                                "page": page
-                            })
+                    override_ids = [
+                        match.group(1)
+                        for item in overrides
+                        if (
+                            match := re.search(
+                                r"\b(\d{1,2}\.\d{1,2})\b",
+                                str(item)
+                            )
+                        )
+                    ]
 
-                            seen_sources.add(source_key)
+                    if (
+                        requested_clause in override_ids
+                        and re.search(
+                            rf"\breplaces\s+clause\s+{re.escape(requested_clause)}\b",
+                            source["text"],
+                            re.IGNORECASE
+                        )
+                    ):
+                        overriding_evidence.append(number)
+
+            # A newer circular takes priority over the old clause.
+            if overriding_evidence:
+                evidence_numbers = overriding_evidence
+
+            # Otherwise cite the exact numbered clause.
+            elif exact_clause_evidence:
+                evidence_numbers = exact_clause_evidence
+
+        # Build citations from the selected evidence numbers.
+        for number in evidence_numbers:
+
+            source = evidence_sources.get(number)
+
+            if source is None:
+                continue
+
+            document = source["doc"]
+            page = source["page"]
+
+            if isinstance(page, str):
+                pages = [
+                    item.strip()
+                    for item in page.split(",")
+                    if item.strip()
+                ]
+            elif isinstance(page, list):
+                pages = [str(item) for item in page]
+            else:
+                pages = [str(page)]
+
+            for page_number in pages:
+
+                source_key = (document, page_number)
+
+                if source_key not in seen_sources:
+                    sources.append({
+                        "doc": document,
+                        "page": page_number
+                    })
+
+                    seen_sources.add(source_key)
 
     except (json.JSONDecodeError, TypeError, KeyError):
         return {
