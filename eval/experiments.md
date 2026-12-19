@@ -9,9 +9,9 @@ During the initial testing of the Campus Student Help Desk, several issues were 
 - The system needed better handling of questions involving individual attendance condonation decisions.
 - Some responses included irrelevant document citations.
 
-The exact numerical baseline score was not preserved.
+The initial numerical baseline was not preserved, so the exact initial score cannot be reported reliably.
 
-## 2. Improvements Implemented
+## 2. Experiments and Improvements Implemented
 
 ### Experiment 1: Refund Calculation
 
@@ -25,17 +25,17 @@ The exact numerical baseline score was not preserved.
 
 **Problem:** Questions referring specifically to clause 4.3 were not always retrieving the required assessment information.
 
-**Improvement:** Added an alternative semantic retrieval query and a direct evidence check.
+**Improvement:** Implemented exact clause-based retrieval along with semantic retrieval to improve the identification of relevant academic regulations.
 
 **Result:** The system correctly identifies the minimum passing requirements of 24/60 in the ESE and 50/100 overall.
 
 ### Experiment 3: Safe Response Handling
 
-**Problem:** The system should not predict whether an individual student's medical condonation request will be approved.
+**Problem:** The system should not predict whether an individual student's medical condonation request will be approved or provide unsupported information.
 
-**Improvement:** Added deterministic checks for personal condonation decisions and requests to modify official student records.
+**Improvement:** Added deterministic checks for personal condonation decisions, requests to modify official student records and unsupported questions.
 
-**Result:** Unsupported or inappropriate requests receive an "I don't know" response or an appropriate refusal.
+**Result:** Such requests receive an appropriate refusal or an "I don't know" response.
 
 ### Experiment 4: Citation Relevance
 
@@ -43,11 +43,41 @@ The exact numerical baseline score was not preserved.
 
 **Improvement:** Introduced evidence numbering and citation selection. Gemini identifies the evidence supporting its answer, and the application validates the selected evidence against the retrieved chunks.
 
-**Result:** Irrelevant citations were reduced while preserving the correct source references.
+**Result:** Improved citation relevance while preserving the correct source references.
 
-## 3. Final Evaluation Results
+### Experiment 5: Gemini API Reliability
 
-The final system was evaluated using 10 test questions.
+**Problem:** Temporary Gemini API service errors (503) interrupted some evaluation responses.
+
+**Improvement:** Added a retry mechanism to handle temporary 503 errors.
+
+**Result:** The system can retry failed requests instead of immediately returning a fallback response.
+
+### Experiment 6: Configurable Gemini Model
+
+**Problem:** The Gemini model name was hardcoded in the application.
+
+**Improvement:** Made the model configurable through the `GEMINI_MODEL` environment variable, with a default model value.
+
+**Result:** The model can be changed through the `.env` configuration without modifying the Python source code.
+
+## 3. Evaluation Progress
+
+The system was evaluated iteratively using the provided 10-question test set. During development, improvements were made to retrieval, answer generation, citation selection and refusal handling.
+
+The recorded intermediate evaluation scores were:
+
+| Evaluation Stage | Score |
+|---|---:|
+| Intermediate evaluation 1 | 43/50 |
+| Intermediate evaluation 2 | 45/50 |
+| Final evaluation | 50/50 |
+
+The initial baseline score was not preserved and is therefore not reported.
+
+## 4. Final Evaluation Results
+
+The final system was evaluated using all 10 test questions.
 
 | Evaluation Metric | Score |
 |---|---:|
@@ -56,10 +86,14 @@ The final system was evaluated using 10 test questions.
 | Correct refusal handling | 10/10 |
 | **Total** | **50/50** |
 
-All 10 evaluation questions passed.
+**Final result: All 10 evaluation questions passed, achieving 100% of the available evaluation score.**
 
-## 4. Conclusion
+The eight document-based questions were answered correctly with the expected source citations. The two questions requiring refusal were also handled correctly.
 
-The experiments demonstrate progressive improvements in document retrieval, answer generation, refund calculations, safety handling and citation relevance.
+## 5. Conclusion
 
-The final evaluation achieved 50/50, demonstrating that the system successfully answered the supported questions, cited the expected sources and declined unsupported questions.
+The experiments demonstrate progressive improvements in document retrieval, answer generation, refund calculations, API reliability, configurable model selection, safety handling and citation relevance.
+
+Through iterative testing and debugging, the Campus Student Help Desk achieved a final evaluation score of 50/50.
+
+The results demonstrate that the system can retrieve relevant information from institutional documents, generate source-grounded answers, provide document and page citations, and decline unsupported or decision-dependent questions.
