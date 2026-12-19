@@ -3,6 +3,22 @@ from pathlib import Path
 import json
 import re
 import chromadb
+def normalize_clause_id(value):
+    """
+    Extracts a standard clause number from different formats.
+
+    Examples:
+    '3.1'                  -> '3.1'
+    'clause 3.1'           -> '3.1'
+    'clause 3.5 (first sentence)' -> '3.5'
+    """
+
+    match = re.search(r"\b(\d{1,2}\.\d{1,2})\b", str(value))
+
+    if match:
+        return match.group(1)
+
+    return None
 
 
 def search_documents(question, top_k=10):
@@ -27,16 +43,11 @@ def search_documents(question, top_k=10):
                 "metadata": metadatas[i],
                 "distance": distances[i] if distances else None
             })
-
+ 
     # Step 1: Check whether the question mentions a clause number.
-    clause_match = re.search(
-        r"\b(?:clause\s*)?(\d{1,2}\.\d{1,2})\b",
-        question,
-        re.IGNORECASE
-    )
+    clause_id = normalize_clause_id(question)
 
-    if clause_match:
-        clause_id = clause_match.group(1)
+    if clause_id:
 
         # Step 2: Retrieve the exact clause.
         exact_result = collection.get(
@@ -64,19 +75,23 @@ def search_documents(question, top_k=10):
             except (TypeError, json.JSONDecodeError):
                 overrides = []
 
-            override_clause_ids = []
+            override_clause_ids = [
+                normalize_clause_id(item)
+                for item in overrides
+            ]
 
-            for item in overrides:
-                match = re.search(r"\b(\d{1,2}\.\d{1,2})\b", str(item))
-
-                if match:
-                    override_clause_ids.append(match.group(1))
-
-            if clause_id in override_clause_ids:
+            if (
+               clause_id in override_clause_ids
+               and re.search(
+                   rf"\breplaces\s+clause\s+{re.escape(clause_id)}\b",
+                   circulars["documents"][i],
+                   re.IGNORECASE
+                )
+            ):
                 add_chunks(
-                    [circulars["ids"][i]],
-                    [circulars["documents"][i]],
-                    [metadata]
+                   [circulars["ids"][i]],
+                   [circulars["documents"][i]],
+                   [metadata]
                 )
                
 
@@ -92,5 +107,28 @@ def search_documents(question, top_k=10):
         semantic_results["metadatas"][0],
         semantic_results["distances"][0]
     )
+     # Step 5: Retrieve related fee policy tables.
+    fee_policy_relevant = any(
+        chunk["metadata"].get("document_type") == "fee_policy"
+        for chunk in retrieved_chunks
+    )
+
+    if fee_policy_relevant:
+
+        fee_tables = collection.get(
+            where={
+                "$and": [
+                    {"document_type": "fee_policy"},
+                    {"content_type": "table"}
+                ]
+            },
+            include=["documents", "metadatas"]
+        )
+
+        add_chunks(
+            fee_tables["ids"],
+            fee_tables["documents"],
+            fee_tables["metadatas"]
+        )
 
     return retrieved_chunks
